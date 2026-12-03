@@ -1,112 +1,289 @@
-name: Build Flutter Android
+name: Build Android (APK + AAB)
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build APK and AAB
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Locate and extract project
-        shell: bash
+      - name: Unzip project, find pubspec.yaml, merge translations
         run: |
-          set -e
-          # البحث عن ملف zip واستخراجه إن وجد
-          ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' ! -path '*/project/*' | head -n 1 || true)"
-          if [ -n "$ZIP_FILE" ]; then
-            mkdir -p "$GITHUB_WORKSPACE/project"
-            unzip -oq "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
+          set -euo pipefail
+          rm -rf /tmp/unz && mkdir -p /tmp/unz
+          shopt -s nullglob
+          i=0
+          for z in *.zip; do
+            i=$((i+1)); mkdir -p "/tmp/unz/$i"
+            unzip -oq "$z" -d "/tmp/unz/$i"
+            echo "Unzipped: $z"
+          done
+          PUB=""
+          if [ -f pubspec.yaml ]; then
+            PUB="$GITHUB_WORKSPACE"
+          else
+            f=$(find /tmp/unz -name pubspec.yaml -not -path '*/.*' -not -path '*/node_modules/*' | head -n1 || true)
+            if [ -n "$f" ]; then PUB="$(cd "$(dirname "$f")" && pwd)"; fi
           fi
-
-          # البحث عن pubspec.yaml لتحديد مسار المشروع
-          PUBSPEC="$(find "$GITHUB_WORKSPACE" -type f -name pubspec.yaml -not -path '*/.git/*' -not -path '*/.dart_tool/*' -not -path '*/build/*' | head -n 1 || true)"
-          if [ -z "$PUBSPEC" ]; then
-            echo "::error::pubspec.yaml not found. Check the project files."
+          if [ -z "$PUB" ]; then
+            echo "::error::pubspec.yaml not found. Upload qessa-reels-complete.zip to the repo root."
             exit 1
           fi
+          mkdir -p "$PUB/assets/data/en"
+          python3 - "$PUB" <<'PY'
+          import json, sys, glob, os
+          pub = sys.argv[1]
+          for name in ("stories_en.json", "cards_en.json", "kids_en.json"):
+              target = os.path.join(pub, "assets", "data", "en", name)
+              data = {}
+              if os.path.exists(target):
+                  data = json.load(open(target, encoding="utf-8"))
+              for z in sorted(glob.glob("/tmp/unz/*"), key=lambda p: int(os.path.basename(p))):
+                  for path in glob.glob(z + "/**/" + name, recursive=True):
+                      if os.path.abspath(path) == os.path.abspath(target):
+                          continue
+                      data.update(json.load(open(path, encoding="utf-8")))
+              json.dump(data, open(target, "w", encoding="utf-8"), ensure_ascii=False)
+              print(name, len(data), "entries")
+          PY
+          echo "APP_DIR=$PUB" >> "$GITHUB_ENV"
+          echo "Project dir: $PUB"
 
-          PROJECT_DIR="$(dirname "$PUBSPEC")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Ensure Android folder exists & Fix build.gradle
-        shell: bash
-        working-directory: ${{ env.PROJECT_DIR }}
+      - name: Create android folder if missing
         run: |
-          # 1. توليد ملفات الأندرويد إذا كانت مفقودة
-          if [ ! -d "android" ]; then
-            echo "Android directory missing. Generating..."
-            # استخراج اسم المشروع من pubspec لتجنب أخطاء التسمية
-            APP_NAME=$(grep -m 1 '^name:' pubspec.yaml | awk '{print $2}' | tr '-' '_')
-            flutter create . --platforms=android --project-name "$APP_NAME"
+          set -euo pipefail
+          cd "$APP_DIR"
+          if [ ! -d android ]; then
+            NAME=$(grep -m1 '^name:' pubspec.yaml | awk '{print $2}')
+            flutter create --platforms=android --org com.qessareels --project-name "$NAME" .
+            rm -rf test
+            echo "GENERATED_APP=true" >> "$GITHUB_ENV"
           fi
 
-          # 2. إصلاح خطأ coreLibraryDesugaring في build.gradle تلقائياً
-          if [ -f "android/app/build.gradle" ]; then
-            echo "Patching build.gradle for coreLibraryDesugaring..."
-            # إضافة تفعيل الميزة داخل compileOptions
-            sed -i '/compileOptions {/a \        coreLibraryDesugaringEnabled true' android/app/build.gradle
-            # إضافة المكتبة داخل dependencies
-            sed -i '/dependencies {/a \    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"' android/app/build.gradle
-          elif [ -f "android/app/build.gradle.kts" ]; then
-            echo "Patching build.gradle.kts for coreLibraryDesugaring..."
-            sed -i '/compileOptions {/a \            isCoreLibraryDesugaringEnabled = true' android/app/build.gradle.kts
-            sed -i '/dependencies {/a \    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")' android/app/build.gradle.kts
+      - name: Apply app icon (branding)
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          if [ -d branding/android-res ]; then
+            mkdir -p android/app/src/main/res
+            cp -r branding/android-res/. android/app/src/main/res/
+            echo "App icon applied"
           fi
-          
-          # إعطاء صلاحية التنفيذ لـ gradlew
-          chmod +x android/gradlew
+
+      - name: Patch Gradle (minSdk 26, targetSdk 35, signing, desugaring)
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          cat > /tmp/patch_gradle.py <<'PATCH_EOF'
+          import os
+          import re
+          from pathlib import Path
+
+          app = Path("android/app")
+          kts, groovy = app / "build.gradle.kts", app / "build.gradle"
+
+          KTS_SIGN = '''    signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProps.getProperty("keyAlias")
+                      keyPassword = keystoreProps.getProperty("keyPassword")
+                      storeFile = file(keystoreProps.getProperty("storeFile"))
+                      storePassword = keystoreProps.getProperty("storePassword")
+                  }
+              }
+
+          '''
+          KTS_HEAD = '''import java.util.Properties
+
+          '''
+          KTS_PROPS = '''val keystoreProps = Properties().apply {
+              val kf = rootProject.file("key.properties")
+              if (kf.exists()) { kf.reader().use { load(it) } }
+          }
+
+          '''
+          GRV_SIGN = '''    signingConfigs {
+                  release {
+                      def props = new Properties()
+                      def kf = rootProject.file('key.properties')
+                      if (kf.exists()) { kf.withInputStream { props.load(it) } }
+                      keyAlias props['keyAlias']
+                      keyPassword props['keyPassword']
+                      storeFile props['storeFile'] ? file(props['storeFile']) : null
+                      storePassword props['storePassword']
+                  }
+              }
+
+          '''
+
+          def bump_compile(s, kotlin):
+              def fix(m):
+                  return m.group(0) if int(m.group(2)) >= 35 else m.group(1) + "35"
+              return re.sub(r'(compileSdk(?:Version)?\s*=?\s*)(\d+)', fix, s, count=1)
+
+          if kts.exists():
+              p, s = kts, kts.read_text()
+              s = re.sub(r'(?m)^(\s*)minSdk(?:Version)?\s*=.*$', r'\1minSdk = 26', s, count=1)
+              s = re.sub(r'(?m)^(\s*)targetSdk(?:Version)?\s*=.*$', r'\1targetSdk = 35', s, count=1)
+              s = bump_compile(s, True)
+              if 'create("release")' not in s:
+                  s = re.sub(r'(?m)^(\s*)buildTypes\s*\{', lambda m: KTS_SIGN + m.group(0), s, count=1)
+                  if 'keystoreProps' not in s.split('android {')[0]:
+                      s = re.sub(r'(?m)^android\s*\{', lambda m: KTS_PROPS + m.group(0), s, count=1)
+                  if 'import java.util.Properties' not in s:
+                      s = KTS_HEAD + s
+              s = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                         'signingConfig = signingConfigs.getByName("release")', s)
+              if 'getByName("release")' not in s:
+                  s = re.sub(r'(release\s*\{)', r'\1\n            signingConfig = signingConfigs.getByName("release")', s, count=1)
+          elif groovy.exists():
+              p, s = groovy, groovy.read_text()
+              s = re.sub(r'(?m)^(\s*)minSdk(?:Version)?\b.*$', r'\1minSdkVersion 26', s, count=1)
+              s = re.sub(r'(?m)^(\s*)targetSdk(?:Version)?\b.*$', r'\1targetSdkVersion 35', s, count=1)
+              s = bump_compile(s, False)
+              if 'signingConfigs {' not in s:
+                  s = re.sub(r'(?m)^(\s*)buildTypes\s*\{', lambda m: GRV_SIGN + m.group(0), s, count=1)
+              s = re.sub(r'signingConfig\s+signingConfigs\.debug', 'signingConfig signingConfigs.release', s)
+              if 'signingConfigs.release' not in s:
+                  s = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          else:
+              raise SystemExit("android/app/build.gradle(.kts) not found")
+
+          if os.environ.get("GENERATED_APP") == "true" and "coreLibraryDesugaring" not in s:
+              if p.suffix == ".kts":
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', s, count=1)
+                  s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+
+          p.write_text(s)
+          print("Patched", p)
+          PATCH_EOF
+          python3 /tmp/patch_gradle.py
+          grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties 2>/dev/null || echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
+
+      - name: Patch AndroidManifest (notifications, permissions, app name)
+        if: env.GENERATED_APP == 'true'
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          cat > /tmp/patch_manifest.py <<'PATCHM_EOF'
+          import re
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>',
+              '<uses-permission android:name="android.permission.VIBRATE"/>',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>',
+          ]
+          add = "".join("\n    " + x for x in perms if x.split('"')[1] not in s)
+          if add:
+              s = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + add, s, count=1)
+
+          receivers = '''
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                      </intent-filter>
+                  </receiver>
+          '''
+          if "ScheduledNotificationReceiver" not in s:
+              s = s.replace("</application>", receivers + "    </application>", 1)
+
+          s = re.sub(r'android:label="[^"]*"', 'android:label="قصة ريلز"', s, count=1)
+          p.write_text(s, encoding="utf-8")
+          print("Manifest patched")
+          PATCHM_EOF
+          python3 /tmp/patch_manifest.py
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_IN: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS_IN: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR/android"
+          if [ -n "${KS_B64:-}" ]; then
+            echo "Using keystore from repository secrets"
+            echo "$KS_B64" | base64 -d > upload-keystore.jks
+            STORE_PASS="${KS_PASS:?KEYSTORE_PASSWORD secret is missing}"
+            ALIAS="${KEY_ALIAS_IN:-upload}"
+            KPASS="${KEY_PASS_IN:-$STORE_PASS}"
+          else
+            echo "::warning::No keystore secrets found - generating a NEW key for this build. Save the KEYSTORE artifact, or Play updates will not work."
+            STORE_PASS="$(openssl rand -hex 12)"; ALIAS="upload"; KPASS="$STORE_PASS"
+            keytool -genkeypair -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias "$ALIAS" -storepass "$STORE_PASS" -keypass "$KPASS" -dname "CN=Qessa Reels, O=Qessa, C=EG"
+            mkdir -p "$GITHUB_WORKSPACE/_keystore"
+            cp upload-keystore.jks "$GITHUB_WORKSPACE/_keystore/"
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$STORE_PASS" "$KPASS" "$ALIAS" > "$GITHUB_WORKSPACE/_keystore/PASSWORDS.txt"
+            echo "GENERATED_KS=true" >> "$GITHUB_ENV"
+          fi
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+            "$STORE_PASS" "$KPASS" "$ALIAS" "$PWD/upload-keystore.jks" > key.properties
 
       - name: Install dependencies
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter pub get
+        run: cd "$APP_DIR" && flutter pub get
 
-      - name: Build release APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter build apk --release
+      - name: Build APK
+        run: cd "$APP_DIR" && flutter build apk --release --build-number=${{ github.run_number }}
 
-      - name: Build release AAB
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter build appbundle --release
+      - name: Build AAB
+        run: cd "$APP_DIR" && flutter build appbundle --release --build-number=${{ github.run_number }}
 
-      - name: Upload APK
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Collect outputs
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp "$APP_DIR/build/app/outputs/flutter-apk/app-release.apk" out/QessaReels.apk
+          cp "$APP_DIR/build/app/outputs/bundle/release/app-release.aab" out/QessaReels.aab
+          if [ -f "$APP_DIR/PRIVACY_POLICY.md" ]; then cp "$APP_DIR/PRIVACY_POLICY.md" out/; fi
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: Android-APK
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/*.apk
-          if-no-files-found: warn
-          retention-days: 14
+          name: QessaReels-APK-AAB
+          path: out/*
 
-      - name: Upload AAB
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: env.GENERATED_KS == 'true'
         with:
-          name: Android-AAB
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/bundle/release/*.aab
-          if-no-files-found: warn
-          retention-days: 14
+          name: KEYSTORE-SAVE-THIS-PRIVATE
+          path: _keystore/*
+          retention-days: 7
+
+      - name: Publish GitHub Release (easy download from phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" out/* \
+            --title "Build #${{ github.run_number }}" \
+            --notes "APK + AAB (minSdk 26, targetSdk 35)"
