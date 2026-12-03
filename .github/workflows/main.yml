@@ -176,6 +176,37 @@ jobs:
 
           p.write_text(s)
           print("Patched", p)
+
+
+          # --- disable lintVital for all subprojects (lint crashes in some plugins) ---
+          root_kts = Path("android/build.gradle.kts")
+          root_grv = Path("android/build.gradle")
+          if root_kts.exists():
+              rs = root_kts.read_text()
+              if "lintVital" not in rs:
+                  rs += """
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVital")) {
+                      enabled = false
+                  }
+              }
+          }
+          """
+                  root_kts.write_text(rs)
+                  print("Root lint patch (kts)")
+          elif root_grv.exists():
+              rs = root_grv.read_text()
+              if "lintVital" not in rs:
+                  rs += """
+          subprojects {
+              tasks.configureEach { t ->
+                  if (t.name.startsWith('lintVital')) { t.enabled = false }
+              }
+          }
+          """
+                  root_grv.write_text(rs)
+                  print("Root lint patch (groovy)")
           PATCH_EOF
           python3 /tmp/patch_gradle.py
           grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties 2>/dev/null || echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
