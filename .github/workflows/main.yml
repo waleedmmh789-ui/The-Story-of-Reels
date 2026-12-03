@@ -46,15 +46,6 @@ jobs:
           fi
 
           PROJECT_DIR="$(dirname "$PUBSPEC")"
-
-          if [ ! -f "$PROJECT_DIR/android/gradlew" ]; then
-            echo "::error::Android Gradle wrapper not found in $PROJECT_DIR/android. Make sure 'gradlew' is committed to the repository."
-            exit 1
-          fi
-
-          # هذه الخطوة هي الحل: إعطاء صلاحية التنفيذ لملف gradlew
-          chmod +x "$PROJECT_DIR/android/gradlew"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
@@ -76,6 +67,16 @@ jobs:
       - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter pub get
+
+      - name: Generate Gradle Wrapper if missing
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          if [ ! -f "android/gradlew" ]; then
+            echo "gradlew not found, generating configuration..."
+            flutter build apk --config-only
+          fi
+          chmod +x android/gradlew
 
       - name: Analyze project (non-blocking)
         working-directory: ${{ env.PROJECT_DIR }}
