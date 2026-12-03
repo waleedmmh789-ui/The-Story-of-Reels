@@ -1,59 +1,59 @@
-# ضع هذا الملف في المستودع بالمسار: .github/workflows/build-apk.yml
-# وضع qessa-reels-project.zip في جذر المستودع.
-name: Build Android APK
+# اختياري: بناء AAB موقّع لرفعه على Google Play. المسار: .github/workflows/build-release-aab.yml
+# لازم تضيف Secrets في إعدادات المستودع: SIGNING_KEY (keystore بصيغة base64) و ALIAS و KEY_STORE_PASSWORD و KEY_PASSWORD
+name: Build Signed AAB
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      # فك ضغط المشروع (الملفات داخل الـ ZIP في الجذر بدون مجلد خارجي)
       - name: Unzip project
         run: |
           sudo apt-get update -y && sudo apt-get install -y unzip
           rm -rf app && mkdir app
           unzip -q -o qessa-reels-project.zip -d app
-          ls -la app
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies
-        working-directory: app
-        run: npm install
-
-      - name: Add Android platform and generate icons
+      - name: Install and prepare Android
         working-directory: app
         run: |
+          npm install
           npx cap add android
           npx capacitor-assets generate --android \
             --iconBackgroundColor '#0b1233' --iconBackgroundColorDark '#0b1233' \
             --splashBackgroundColor '#0b1233' --splashBackgroundColorDark '#0b1233'
           npx cap sync android
 
-      - name: Build debug APK
+      - name: Build release bundle
         working-directory: app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew bundleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Sign bundle
+        id: sign
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: app/android/app/build/outputs/bundle/release
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Upload signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: qessa-reels-apk
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: qessa-reels-aab
+          path: ${{ steps.sign.outputs.signedReleaseFile }}
