@@ -23,23 +23,15 @@ jobs:
         shell: bash
         run: |
           set -e
-
-          ZIP_FILE="$(find "$GITHUB_WORKSPACE" \
-            -maxdepth 2 -type f -iname '*.zip' \
-            ! -path '*/project/*' | head -n 1 || true)"
-
+          # البحث عن ملف zip واستخراجه إن وجد
+          ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' ! -path '*/project/*' | head -n 1 || true)"
           if [ -n "$ZIP_FILE" ]; then
             mkdir -p "$GITHUB_WORKSPACE/project"
             unzip -oq "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           fi
 
-          PUBSPEC="$(find "$GITHUB_WORKSPACE" \
-            -type f -name pubspec.yaml \
-            -not -path '*/.git/*' \
-            -not -path '*/.dart_tool/*' \
-            -not -path '*/build/*' \
-            | head -n 1 || true)"
-
+          # البحث عن pubspec.yaml لتحديد مسار المشروع
+          PUBSPEC="$(find "$GITHUB_WORKSPACE" -type f -name pubspec.yaml -not -path '*/.git/*' -not -path '*/.dart_tool/*' -not -path '*/build/*' | head -n 1 || true)"
           if [ -z "$PUBSPEC" ]; then
             echo "::error::pubspec.yaml not found. Check the project files."
             exit 1
@@ -61,27 +53,37 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Show Flutter version
-        run: flutter --version
+      - name: Ensure Android folder exists & Fix build.gradle
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          # 1. توليد ملفات الأندرويد إذا كانت مفقودة
+          if [ ! -d "android" ]; then
+            echo "Android directory missing. Generating..."
+            # استخراج اسم المشروع من pubspec لتجنب أخطاء التسمية
+            APP_NAME=$(grep -m 1 '^name:' pubspec.yaml | awk '{print $2}' | tr '-' '_')
+            flutter create . --platforms=android --project-name "$APP_NAME"
+          fi
+
+          # 2. إصلاح خطأ coreLibraryDesugaring في build.gradle تلقائياً
+          if [ -f "android/app/build.gradle" ]; then
+            echo "Patching build.gradle for coreLibraryDesugaring..."
+            # إضافة تفعيل الميزة داخل compileOptions
+            sed -i '/compileOptions {/a \        coreLibraryDesugaringEnabled true' android/app/build.gradle
+            # إضافة المكتبة داخل dependencies
+            sed -i '/dependencies {/a \    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"' android/app/build.gradle
+          elif [ -f "android/app/build.gradle.kts" ]; then
+            echo "Patching build.gradle.kts for coreLibraryDesugaring..."
+            sed -i '/compileOptions {/a \            isCoreLibraryDesugaringEnabled = true' android/app/build.gradle.kts
+            sed -i '/dependencies {/a \    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")' android/app/build.gradle.kts
+          fi
+          
+          # إعطاء صلاحية التنفيذ لـ gradlew
+          chmod +x android/gradlew
 
       - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter pub get
-
-      - name: Generate Gradle Wrapper if missing
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          if [ ! -f "android/gradlew" ]; then
-            echo "gradlew not found, generating configuration..."
-            flutter build apk --config-only
-          fi
-          chmod +x android/gradlew
-
-      - name: Analyze project (non-blocking)
-        working-directory: ${{ env.PROJECT_DIR }}
-        continue-on-error: true
-        run: flutter analyze --no-pub
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
