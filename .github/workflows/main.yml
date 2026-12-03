@@ -282,13 +282,34 @@ jobs:
             "$STORE_PASS" "$KPASS" "$ALIAS" "$PWD/upload-keystore.jks" > key.properties
 
       - name: Install dependencies
-        run: cd "$APP_DIR" && flutter pub get
+        run: |
+          cd "$APP_DIR"
+          for i in 1 2 3; do
+            flutter pub get && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Attempt $i failed (network?). Retrying in 60s..."
+            sleep 60
+          done
 
       - name: Build APK
-        run: cd "$APP_DIR" && flutter build apk --release --build-number=${{ github.run_number }}
+        run: |
+          cd "$APP_DIR"
+          for i in 1 2 3; do
+            flutter build apk --release --build-number=${{ github.run_number }} && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Attempt $i failed (network?). Retrying in 60s..."
+            sleep 60
+          done
 
       - name: Build AAB
-        run: cd "$APP_DIR" && flutter build appbundle --release --build-number=${{ github.run_number }}
+        run: |
+          cd "$APP_DIR"
+          for i in 1 2 3; do
+            flutter build appbundle --release --build-number=${{ github.run_number }} && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Attempt $i failed (network?). Retrying in 60s..."
+            sleep 60
+          done
 
       - name: Collect outputs
         run: |
