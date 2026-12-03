@@ -1,4 +1,3 @@
-
 name: Build Flutter Android
 
 on:
@@ -49,9 +48,12 @@ jobs:
           PROJECT_DIR="$(dirname "$PUBSPEC")"
 
           if [ ! -f "$PROJECT_DIR/android/gradlew" ]; then
-            echo "::error::Android Gradle wrapper not found in $PROJECT_DIR/android"
+            echo "::error::Android Gradle wrapper not found in $PROJECT_DIR/android. Make sure 'gradlew' is committed to the repository."
             exit 1
           fi
+
+          # هذه الخطوة هي الحل: إعطاء صلاحية التنفيذ لملف gradlew
+          chmod +x "$PROJECT_DIR/android/gradlew"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
