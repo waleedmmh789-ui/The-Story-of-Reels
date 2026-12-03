@@ -456,15 +456,21 @@ jobs:
 
           KTS_SIGN = '''    signingConfigs {
                   create("release") {
-                      val props = java.util.Properties()
-                      val kf = rootProject.file("key.properties")
-                      if (kf.exists()) { kf.inputStream().use { props.load(it) } }
-                      keyAlias = props.getProperty("keyAlias")
-                      keyPassword = props.getProperty("keyPassword")
-                      storeFile = props.getProperty("storeFile")?.let { file(it) }
-                      storePassword = props.getProperty("storePassword")
+                      keyAlias = keystoreProps.getProperty("keyAlias")
+                      keyPassword = keystoreProps.getProperty("keyPassword")
+                      storeFile = file(keystoreProps.getProperty("storeFile"))
+                      storePassword = keystoreProps.getProperty("storePassword")
                   }
               }
+
+          '''
+          KTS_HEAD = '''import java.util.Properties
+
+          '''
+          KTS_PROPS = '''val keystoreProps = Properties().apply {
+              val kf = rootProject.file("key.properties")
+              if (kf.exists()) { kf.reader().use { load(it) } }
+          }
 
           '''
           GRV_SIGN = '''    signingConfigs {
@@ -493,6 +499,10 @@ jobs:
               s = bump_compile(s, True)
               if 'create("release")' not in s:
                   s = re.sub(r'(?m)^(\s*)buildTypes\s*\{', lambda m: KTS_SIGN + m.group(0), s, count=1)
+                  if 'keystoreProps' not in s.split('android {')[0]:
+                      s = re.sub(r'(?m)^android\s*\{', lambda m: KTS_PROPS + m.group(0), s, count=1)
+                  if 'import java.util.Properties' not in s:
+                      s = KTS_HEAD + s
               s = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
                          'signingConfig = signingConfigs.getByName("release")', s)
               if 'getByName("release")' not in s:
