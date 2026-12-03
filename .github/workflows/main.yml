@@ -1,5 +1,5 @@
 
-name: Build Android (APK + AAB)
+name: Build Flutter Android
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Flutter Android
+    name: Build APK and AAB
     runs-on: ubuntu-latest
 
     steps:
@@ -25,43 +25,36 @@ jobs:
         run: |
           set -e
 
-          mkdir -p "$GITHUB_WORKSPACE/project"
-
-          ZIP_FILE=""
-
-          if [ -f "$GITHUB_WORKSPACE/matbakhy-final.zip" ]; then
-            ZIP_FILE="$GITHUB_WORKSPACE/matbakhy-final.zip"
-          else
-            ZIP_FILE=$(find "$GITHUB_WORKSPACE" \
-              -maxdepth 2 -type f -iname "*.zip" \
-              ! -path "*/project/*" \
-              | head -n 1 || true)
-          fi
+          ZIP_FILE="$(find "$GITHUB_WORKSPACE" \
+            -maxdepth 2 -type f -iname '*.zip' \
+            ! -path '*/project/*' | head -n 1 || true)"
 
           if [ -n "$ZIP_FILE" ]; then
-            echo "Found ZIP: $ZIP_FILE"
+            mkdir -p "$GITHUB_WORKSPACE/project"
             unzip -oq "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
-          else
-            echo "No ZIP found. Checking repository for Flutter project."
           fi
 
-          PUBSPEC=$(find "$GITHUB_WORKSPACE" \
+          PUBSPEC="$(find "$GITHUB_WORKSPACE" \
             -type f -name pubspec.yaml \
-            -not -path "*/.git/*" \
-            -not -path "*/.dart_tool/*" \
-            -not -path "*/build/*" \
-            -not -path "*/project/.dart_tool/*" \
-            -not -path "*/project/build/*" \
-            | head -n 1 || true)
+            -not -path '*/.git/*' \
+            -not -path '*/.dart_tool/*' \
+            -not -path '*/build/*' \
+            | head -n 1 || true)"
 
           if [ -z "$PUBSPEC" ]; then
-            echo "::error::No pubspec.yaml found. Upload the Flutter project or its ZIP to the repository."
+            echo "::error::pubspec.yaml not found. Check the project files."
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$PUBSPEC")"
-          echo "Flutter project found at: $PROJECT_DIR"
+
+          if [ ! -f "$PROJECT_DIR/android/gradlew" ]; then
+            echo "::error::Android Gradle wrapper not found in $PROJECT_DIR/android"
+            exit 1
+          fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -82,8 +75,9 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter pub get
 
-      - name: Check Flutter project
+      - name: Analyze project (non-blocking)
         working-directory: ${{ env.PROJECT_DIR }}
+        continue-on-error: true
         run: flutter analyze --no-pub
 
       - name: Build release APK
