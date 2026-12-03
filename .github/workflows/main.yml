@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -44,11 +44,11 @@ jobs:
               if [ -z "$src" ]; then echo "::error::$n not found (upload qessa-reels-content.zip to repo root)"; exit 1; fi
               cp "$src" "$PUB/assets/data/$n"
             done
-            cat > "$PUB/pubspec.yaml" <<'PUBSPEC_EOF'
+            cat > "$PUB/pubspec.yaml" <<'QR_EOF_0'
           name: qessa_reels
-          description: قصة ريلز - قصص وكروت وأذكار
+          description: قصة ريلز - قصص وكروت وأذكار وقصص أطفال
           publish_to: 'none'
-          version: 1.0.0+1
+          version: 1.1.0+2
           environment:
             sdk: '>=3.4.0 <4.0.0'
           dependencies:
@@ -56,50 +56,167 @@ jobs:
               sdk: flutter
             share_plus: ^10.1.4
             path_provider: ^2.1.5
+            shared_preferences: ^2.3.2
+            image_picker: ^1.1.2
+            gal: ^2.3.1
+            flutter_local_notifications: ^18.0.1
+            timezone: any
+            flutter_timezone: ^3.0.1
+            ffmpeg_kit_flutter_new: any
           flutter:
             uses-material-design: true
             assets:
               - assets/data/
-          PUBSPEC_EOF
-          cat > "$PUB/PRIVACY_POLICY.md" <<'PRIVACY_EOF'
+          QR_EOF_0
+            cat > "$PUB/PRIVACY_POLICY.md" <<'QR_EOF_1'
           سياسة الخصوصية - قصة ريلز
 
-          - التطبيق يعمل بالكامل بدون إنترنت، ولا يجمع ولا يخزن ولا يرسل أي بيانات شخصية.
-          - لا يطلب أي أذونات (كاميرا، ميكروفون، موقع، جهات اتصال).
-          - زر المشاركة يفتح قائمة المشاركة الخاصة بالنظام، وأنت من تختار الوجهة.
-          - لا توجد إعلانات ولا أدوات تتبع ولا حسابات.
+          - التطبيق يعمل بدون إنترنت، ولا يجمع ولا يرسل أي بيانات شخصية.
+          - لا توجد حسابات ولا إعلانات ولا أدوات تتبع.
+          - الإشعارات (أذكار الصباح والمساء) محلية على جهازك ويمكن إيقافها من الإعدادات.
+          - الفيديو المختار من المعرض يُعالج على جهازك فقط ولا يُرفع لأي مكان.
+          - الحفظ في المعرض والمشاركة يتمان فقط عند ضغطك على الزر.
           - مصدر أذكار الصباح والمساء: Morning-And-Evening-Adhkar-DB (ترخيص MIT).
-          PRIVACY_EOF
-          cat > "$PUB/lib/main.dart" <<'DART_EOF'
-          import 'dart:convert';
-          import 'dart:io';
-          import 'dart:ui' as ui;
+          QR_EOF_1
+            cat > "$PUB/assets/data/kids.json" <<'QR_EOF_2'
+          [
+           {
+            "id": 1001,
+            "type": "kids",
+            "prophet": "آدم عليه السلام",
+            "title": "أول إنسان",
+            "story": "خلق الله آدم عليه السلام من الطين، ونفخ فيه من روحه، وعلّمه أسماء الأشياء. وأمر الملائكة أن يسجدوا له تكريماً، فسجدوا إلا إبليس تكبّر وقال: أنا خير منه. أسكن الله آدم وزوجته حواء الجنة، وقال لهما: كُلا من كل شيء إلا هذه الشجرة. لكن الشيطان وسوس لهما فأكلا منها. ندم آدم وقال هو وحواء: ربنا ظلمنا أنفسنا. فتاب الله عليهما وغفر لهما.",
+            "lesson": "الكِبر يُبعدنا عن الله، وإذا أخطأنا نتوب ونقول: ربنا ظلمنا أنفسنا.",
+            "emoji": "🌳🌍",
+            "trend_line": "الكِبر يُبعدنا عن الله، وإذا أخطأنا نتوب ونقول: ربنا ظلمنا أنفسنا."
+           },
+           {
+            "id": 1002,
+            "type": "kids",
+            "prophet": "نوح عليه السلام",
+            "title": "السفينة الكبيرة",
+            "story": "عاش نوح عليه السلام بين قومه زمناً طويلاً يدعوهم ليلاً ونهاراً أن يعبدوا الله وحده. لكن أغلبهم سخروا منه ولم يسمعوا. أمره الله أن يصنع سفينة كبيرة، فبدأ يبنيها وقومه يضحكون. وحين جاء أمر الله نزل المطر وفارت الأرض بالماء، فركب نوح ومعه المؤمنون وزوجان من كل نوع من الحيوانات. نجّاهم الله، وغرق الذين كذّبوا.",
+            "lesson": "نصبر على فعل الخير، ومن أطاع الله نجّاه الله.",
+            "emoji": "🚢🌊🐦",
+            "trend_line": "نصبر على فعل الخير، ومن أطاع الله نجّاه الله."
+           },
+           {
+            "id": 1003,
+            "type": "kids",
+            "prophet": "صالح عليه السلام",
+            "title": "الناقة المباركة",
+            "story": "أرسل الله صالحاً عليه السلام إلى قوم ثمود، وكانوا ينحتون بيوتاً في الجبال. طلبوا منه معجزة، فأخرج الله لهم ناقة عظيمة من الصخرة، وقال لهم: لها يوم تشرب فيه ولكم يوم، ولا تؤذوها. لكن بعضهم عقر الناقة. فحذّرهم صالح، ثم أخذتهم صيحة عظيمة، ونجّى الله صالحاً والمؤمنين معه.",
+            "lesson": "نشكر نعم الله ونرفق بالحيوان ولا نؤذيه.",
+            "emoji": "🐪⛰️",
+            "trend_line": "نشكر نعم الله ونرفق بالحيوان ولا نؤذيه."
+           },
+           {
+            "id": 1004,
+            "type": "kids",
+            "prophet": "إبراهيم عليه السلام",
+            "title": "النار البرد والسلام",
+            "story": "كان قوم إبراهيم عليه السلام يعبدون أصناماً من حجر لا تسمع ولا تنفع. سألهم: كيف تعبدون ما لا يتكلم ولا يضر؟ وفي يوم كسّر الأصنام إلا كبيرها ليفكّروا. غضب القوم وأشعلوا ناراً هائلة ورموه فيها. فقال الله: يا نار كوني برداً وسلاماً على إبراهيم. فخرج سالماً، لأنه كان واثقاً بالله ثقة كاملة.",
+            "lesson": "من يتوكّل على الله لا يخاف أحداً.",
+            "emoji": "🔥🌿",
+            "trend_line": "من يتوكّل على الله لا يخاف أحداً."
+           },
+           {
+            "id": 1005,
+            "type": "kids",
+            "prophet": "يوسف عليه السلام",
+            "title": "الحلم والصبر",
+            "story": "رأى يوسف عليه السلام وهو صغير حلماً: أحد عشر كوكباً والشمس والقمر يسجدون له. قال له أبوه يعقوب: لا تحكِ حلمك لإخوتك. لكن إخوته غاروا منه وألقوه في بئر، وقالوا لأبيهم إن الذئب أكله. التقطته قافلة وبيع في مصر، وصبر على كل ما حدث. وبعد سنوات صار على خزائن مصر، وجاء إخوته محتاجين، فعفا عنهم وقال: لا تثريب عليكم اليوم، يغفر الله لكم.",
+            "lesson": "الصبر والعفو أجمل من الانتقام.",
+            "emoji": "⭐🌙☀️",
+            "trend_line": "الصبر والعفو أجمل من الانتقام."
+           },
+           {
+            "id": 1006,
+            "type": "kids",
+            "prophet": "أيوب عليه السلام",
+            "title": "صبر أيوب",
+            "story": "كان أيوب عليه السلام نبياً صالحاً، ابتلاه الله بمرض شديد استمر سنين طويلة. صبر ولم يشتكِ إلا إلى الله، ودعا ربه: ربِّ إني مسّني الضر وأنت أرحم الراحمين. فاستجاب الله له، وشفاه، وأعطاه أهله ومثلهم معهم رحمةً منه.",
+            "lesson": "نصبر على الشدائد، والدعاء يُفرّج الهمّ.",
+            "emoji": "🌿💧",
+            "trend_line": "نصبر على الشدائد، والدعاء يُفرّج الهمّ."
+           },
+           {
+            "id": 1007,
+            "type": "kids",
+            "prophet": "يونس عليه السلام",
+            "title": "في بطن الحوت",
+            "story": "أُرسل يونس عليه السلام إلى قومه فدعاهم فلم يؤمنوا، فغضب وتركهم قبل أن يأذن له الله. ركب سفينة في البحر، فالتقمه حوت كبير. وفي ظلمات البحر والليل وبطن الحوت قال: لا إله إلا أنت سبحانك إني كنت من الظالمين. فاستجاب الله له ونجّاه، وآمن قومه بعد ذلك.",
+            "lesson": "إذا أخطأنا نسبّح الله ونتوب، وهو يُنجّينا.",
+            "emoji": "🐋🌊",
+            "trend_line": "إذا أخطأنا نسبّح الله ونتوب، وهو يُنجّينا."
+           },
+           {
+            "id": 1008,
+            "type": "kids",
+            "prophet": "موسى عليه السلام",
+            "title": "الصندوق في النهر",
+            "story": "وُلد موسى عليه السلام وكان فرعون يقتل الأولاد الصغار. خافت عليه أمه، وألهمها الله أن تضعه في صندوق وتلقيه في النهر. وصل الصندوق إلى قصر فرعون، فأحبّته زوجة فرعون وربّته، ثم أعاده الله إلى أمه لترضعه. وحين كبر أرسله الله إلى فرعون ومعه عصا معجزة، ولما لحق بهم فرعون انشقّ البحر فنجا موسى وقومه.",
+            "lesson": "الله يحفظ من يتوكل عليه، ومع الصعاب يأتي الفرج.",
+            "emoji": "🌊🌴",
+            "trend_line": "الله يحفظ من يتوكل عليه، ومع الصعاب يأتي الفرج."
+           },
+           {
+            "id": 1009,
+            "type": "kids",
+            "prophet": "سليمان عليه السلام",
+            "title": "النملة والملك",
+            "story": "آتى الله سليمان عليه السلام مُلكاً عظيماً، وعلّمه كلام الطير. وفي يوم مرّ بجيشه على وادي النمل، فقالت نملة: يا أيها النمل ادخلوا مساكنكم لا يحطمنّكم سليمان وجنوده. فتبسّم سليمان ضاحكاً من قولها، وقال: ربِّ أوزعني أن أشكر نعمتك. ولم يتكبّر رغم ملكه، وشكر الله دائماً.",
+            "lesson": "نشكر الله على النعم ونرحم الصغار والضعفاء.",
+            "emoji": "🐜🐦",
+            "trend_line": "نشكر الله على النعم ونرحم الصغار والضعفاء."
+           },
+           {
+            "id": 1010,
+            "type": "kids",
+            "prophet": "داود عليه السلام",
+            "title": "داود وجالوت",
+            "story": "كان داود عليه السلام مع المؤمنين لمّا خرجوا لمواجهة جيش جالوت القوي. خاف كثيرون منه، أما داود فتوكّل على الله ورمى جالوت بحجر فانتصر. وبعد ذلك آتاه الله الملك والحكمة، وأنزل عليه الزبور، وكان صوته جميلاً حتى تسبّح معه الجبال والطيور.",
+            "lesson": "القوة الحقيقية في الإيمان والثقة بالله.",
+            "emoji": "⛰️🐦",
+            "trend_line": "القوة الحقيقية في الإيمان والثقة بالله."
+           },
+           {
+            "id": 1011,
+            "type": "kids",
+            "prophet": "عيسى عليه السلام",
+            "title": "الطفل المعجزة",
+            "story": "وُلد عيسى عليه السلام معجزةً من الله، وأمه مريم امرأة صالحة عابدة. حين رجعت بطفلها إلى قومها واتهموها، أشارت إليه، فتكلّم وهو في المهد: إني عبد الله آتاني الكتاب وجعلني نبياً. وأيّده الله بمعجزات، فكان يشفي المرضى بإذن الله، ويدعو الناس إلى عبادة الله وحده.",
+            "lesson": "الله على كل شيء قدير، ونقول الحق بأدب.",
+            "emoji": "🌴🕊️",
+            "trend_line": "الله على كل شيء قدير، ونقول الحق بأدب."
+           },
+           {
+            "id": 1012,
+            "type": "kids",
+            "prophet": "محمد ﷺ",
+            "title": "الصادق الأمين",
+            "story": "وُلد محمد صلى الله عليه وسلم يتيماً في مكة، وعُرف بين الناس بالصادق الأمين لأنه لا يكذب ويحفظ الأمانات. وحين بلغ الأربعين جاءه جبريل عليه السلام في غار حراء ونزل عليه أول القرآن: اقرأ. دعا الناس إلى عبادة الله وحده، وكان رحيماً بالصغار والكبار والحيوان، وصبر على الأذى. وهو خاتم الأنبياء والمرسلين.",
+            "lesson": "الصدق والأمانة والرحمة بالجميع.",
+            "emoji": "🌙📖",
+            "trend_line": "الصدق والأمانة والرحمة بالجميع."
+           }
+          ]
+          QR_EOF_2
+            cat > "$PUB/lib/main.dart" <<'QR_EOF_3'
           import 'package:flutter/material.dart';
-          import 'package:flutter/rendering.dart';
           import 'package:flutter/services.dart';
-          import 'package:path_provider/path_provider.dart';
           import 'package:share_plus/share_plus.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          import 'common.dart';
+          import 'export.dart';
+          import 'kids.dart';
+          import 'notifier.dart';
 
-          const String kAzkar = 'أذكار الصباح والمساء';
-
-          const String kPrivacy = 'سياسة الخصوصية\n\n'
-              '• التطبيق يعمل بالكامل بدون إنترنت، ولا يجمع ولا يخزن ولا يرسل أي بيانات شخصية.\n'
-              '• لا يحتاج أي أذونات (لا كاميرا ولا ميكروفون ولا موقع ولا جهات اتصال).\n'
-              '• عند الضغط على زر المشاركة يفتح التطبيق قائمة المشاركة الخاصة بالنظام، وأنت من تختار الوجهة.\n'
-              '• لا توجد إعلانات ولا أدوات تتبع ولا حسابات.\n\n'
-              'مصدر أذكار الصباح والمساء: مشروع Morning-And-Evening-Adhkar-DB (ترخيص MIT). '
-              'يرجى مراجعة النصوص الدينية قبل الاعتماد عليها.';
-
-          const List<List<Color>> kPalettes = [
-            [Color(0xFF0F2027), Color(0xFF2C5364)],
-            [Color(0xFF42275A), Color(0xFF734B6D)],
-            [Color(0xFF134E5E), Color(0xFF71B280)],
-            [Color(0xFF5D2A2A), Color(0xFFB5651D)],
-            [Color(0xFF1F1C2C), Color(0xFF928DAB)],
-            [Color(0xFF0B486B), Color(0xFF3B8686)],
-          ];
-
-          void main() => runApp(const QessaApp());
+          Future<void> main() async {
+            WidgetsFlutterBinding.ensureInitialized();
+            await loadFontScale();
+            runApp(const QessaApp());
+          }
 
           class QessaApp extends StatelessWidget {
             const QessaApp({super.key});
@@ -121,11 +238,32 @@ jobs:
             }
           }
 
-          Future<List<Map<String, dynamic>>> loadJson(String name) async {
-            final raw = await rootBundle.loadString('assets/data/$name');
-            return (jsonDecode(raw) as List)
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList();
+          Future<void> showDua(BuildContext context, Map<String, dynamic> it) {
+            return showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('دعاء اليوم'),
+                content: SingleChildScrollView(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: fontScale,
+                    builder: (context, fs, _) => Text(
+                      bodyOf(it),
+                      style: TextStyle(fontSize: 22 * fs, height: 1.7),
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Share.share(shareText(it)),
+                    child: const Text('مشاركة'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('حسناً'),
+                  ),
+                ],
+              ),
+            );
           }
 
           class HomePage extends StatefulWidget {
@@ -139,26 +277,64 @@ jobs:
             int _tab = 0;
             final Future<List<Map<String, dynamic>>> _stories = loadJson('stories.json');
             final Future<List<Map<String, dynamic>>> _cards = loadJson('cards.json');
+            final Future<List<Map<String, dynamic>>> _kids = loadJson('kids.json');
+            final List<PageController> _pcs = List.generate(3, (_) => PageController());
+            List<Map<String, dynamic>> _duas = [];
 
-            void _showPrivacy() {
-              showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  content: const SingleChildScrollView(child: Text(kPrivacy)),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('حسناً'),
-                    ),
-                  ],
-                ),
-              );
+            @override
+            void initState() {
+              super.initState();
+              WidgetsBinding.instance.addPostFrameCallback((_) => _startup());
+            }
+
+            @override
+            void dispose() {
+              for (final p in _pcs) {
+                p.dispose();
+              }
+              super.dispose();
+            }
+
+            Future<void> _startup() async {
+              try {
+                final cards = await _cards;
+                _duas = cards.where((e) => e['category'] == 'ذكر').toList();
+                final prefs = await SharedPreferences.getInstance();
+                final now = DateTime.now();
+                final today = '${now.year}-${now.month}-${now.day}';
+                if (prefs.getString('dua_date') != today && _duas.isNotEmpty && mounted) {
+                  await prefs.setString('dua_date', today);
+                  await showDua(context, _todayDua());
+                }
+              } catch (_) {}
+              try {
+                await Notifier.init();
+                await Notifier.requestPermission();
+                await Notifier.apply();
+              } catch (_) {}
+            }
+
+            Map<String, dynamic> _todayDua() {
+              final now = DateTime.now();
+              final doy = now.difference(DateTime(now.year, 1, 1)).inDays;
+              return _duas[doy % _duas.length];
+            }
+
+            void _page(int d) {
+              if (_tab > 2) return;
+              final c = _pcs[_tab];
+              if (!c.hasClients) return;
+              final cur = (c.page ?? 0).round();
+              final target = cur + d;
+              if (target < 0) return;
+              c.animateToPage(target,
+                  duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
             }
 
             Widget _body() {
               return FutureBuilder<List<Map<String, dynamic>>>(
                 key: ValueKey(_tab),
-                future: _tab == 0 ? _stories : _cards,
+                future: _tab == 0 ? _stories : (_tab == 3 ? _kids : _cards),
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return Center(child: Text('تعذر تحميل المحتوى\n${snap.error}'));
@@ -167,17 +343,25 @@ jobs:
                     return const Center(child: CircularProgressIndicator());
                   }
                   var items = snap.data!;
+                  if (_tab == 3) return KidsTab(items: items);
                   if (_tab == 1) {
                     items = items.where((e) => e['category'] != kAzkar).toList();
                   } else if (_tab == 2) {
                     items = items.where((e) => e['category'] == kAzkar).toList();
                   }
+                  final n = items.length;
                   return PageView.builder(
                     key: ValueKey('pv$_tab'),
+                    controller: _pcs[_tab],
                     scrollDirection: Axis.vertical,
-                    itemCount: items.length,
-                    itemBuilder: (context, i) =>
-                        ReelCard(item: items[i], index: i, total: items.length),
+                    itemCount: n,
+                    itemBuilder: (context, i) => ReelCard(
+                      item: items[i],
+                      index: i,
+                      total: n,
+                      onPrev: () => _page(-1),
+                      onNext: () => _page(1),
+                    ),
                   );
                 },
               );
@@ -190,9 +374,30 @@ jobs:
                   title: const Text('قصة ريلز'),
                   actions: [
                     IconButton(
-                      tooltip: 'سياسة الخصوصية',
-                      icon: const Icon(Icons.privacy_tip_outlined),
-                      onPressed: _showPrivacy,
+                      tooltip: 'تصغير الخط',
+                      icon: const Icon(Icons.text_decrease),
+                      onPressed: () => changeFontScale(-0.1),
+                    ),
+                    IconButton(
+                      tooltip: 'تكبير الخط',
+                      icon: const Icon(Icons.text_increase),
+                      onPressed: () => changeFontScale(0.1),
+                    ),
+                    IconButton(
+                      tooltip: 'دعاء اليوم',
+                      icon: const Icon(Icons.auto_awesome),
+                      onPressed: () {
+                        if (_duas.isNotEmpty) showDua(context, _todayDua());
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'الإعدادات',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const SettingsSheet(),
+                      ),
                     ),
                   ],
                 ),
@@ -204,220 +409,1137 @@ jobs:
                     NavigationDestination(icon: Icon(Icons.auto_stories), label: 'قصص'),
                     NavigationDestination(icon: Icon(Icons.format_quote), label: 'كروت'),
                     NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), label: 'أذكار'),
+                    NavigationDestination(icon: Icon(Icons.child_care), label: 'أطفال'),
                   ],
                 ),
               );
             }
           }
 
-          class ReelCard extends StatefulWidget {
+          class Tasbih extends StatefulWidget {
+            final int target;
+            const Tasbih({super.key, required this.target});
+
+            @override
+            State<Tasbih> createState() => _TasbihState();
+          }
+
+          class _TasbihState extends State<Tasbih> {
+            int _n = 0;
+
+            void _tap() {
+              setState(() => _n++);
+              if (_n == widget.target) {
+                HapticFeedback.heavyImpact();
+              } else {
+                HapticFeedback.lightImpact();
+              }
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              final done = _n >= widget.target;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  InkResponse(
+                    onTap: _tap,
+                    radius: 50,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: done ? const Color(0xFF2E7D32) : const Color(0x33FFFFFF),
+                        border: Border.all(color: Colors.white54, width: 2),
+                      ),
+                      child: Text('$_n',
+                          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Text(done ? 'تم ✓  /${widget.target}' : '/ ${widget.target}',
+                      style: const TextStyle(fontSize: 18, color: Colors.white70)),
+                  IconButton(
+                    tooltip: 'تصفير',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => setState(() => _n = 0),
+                  ),
+                ],
+              );
+            }
+          }
+
+          class ReelCard extends StatelessWidget {
             final Map<String, dynamic> item;
             final int index;
             final int total;
+            final VoidCallback onPrev;
+            final VoidCallback onNext;
             const ReelCard({
               super.key,
               required this.item,
               required this.index,
               required this.total,
+              required this.onPrev,
+              required this.onNext,
             });
 
             @override
-            State<ReelCard> createState() => _ReelCardState();
-          }
-
-          class _ReelCardState extends State<ReelCard> {
-            final GlobalKey _boundaryKey = GlobalKey();
-            bool _busy = false;
-
-            Map<String, dynamic> get it => widget.item;
-
-            String _s(String k) => (it[k] ?? '').toString();
-
-            String get _plainText {
-              final body = _s('story').isNotEmpty ? _s('story') : _s('text');
-              final parts = <String>[
-                _s('title'),
-                body,
-                if (_s('fadl').isNotEmpty) _s('fadl'),
-                if (_s('source').isNotEmpty) _s('source'),
-                if (_s('trend_line').isNotEmpty) _s('trend_line'),
-                '— قصة ريلز',
-              ];
-              return parts.join('\n\n');
-            }
-
-            Future<void> _shareImage() async {
-              if (_busy) return;
-              setState(() => _busy = true);
-              try {
-                final boundary = _boundaryKey.currentContext!.findRenderObject()
-                    as RenderRepaintBoundary;
-                final image = await boundary.toImage(pixelRatio: 3);
-                final data = await image.toByteData(format: ui.ImageByteFormat.png);
-                final dir = await getTemporaryDirectory();
-                final file = File('${dir.path}/qessa_${_s('id')}.png');
-                await file.writeAsBytes(data!.buffer.asUint8List());
-                await Share.shareXFiles([XFile(file.path)], text: 'قصة ريلز');
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text('تعذرت المشاركة: $e')));
-                }
-              } finally {
-                if (mounted) setState(() => _busy = false);
-              }
-            }
-
-            Widget _card() {
-              final isStory = _s('type') == 'story';
-              final isAzkar = _s('category') == kAzkar;
-              final id = (it['id'] is int) ? it['id'] as int : 0;
-              final colors = kPalettes[id % kPalettes.length];
-              final body = _s('story').isNotEmpty ? _s('story') : _s('text');
+            Widget build(BuildContext context) {
+              final isStory = s(item, 'type') == 'story';
+              final isAzkar = s(item, 'category') == kAzkar;
+              final isDhikr = s(item, 'category') == 'ذكر';
+              final colors = kPalettes[idOf(item) % kPalettes.length];
               final bodySize = isStory ? 19.0 : (isAzkar ? 22.0 : 26.0);
+              final target = int.tryParse(s(item, 'count')) ?? 33;
 
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: colors,
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isStory ? 'قصة بطولية' : _s('category'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, cons) => FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: SizedBox(
-                            width: cons.maxWidth,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+              return Column(
+                children: [
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: colors,
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 6),
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: fontScale,
+                        builder: (context, fs, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isStory ? 'قصة بطولية' : s(item, 'category'),
+                              style: const TextStyle(color: Colors.white70, fontSize: 14),
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(s(item, 'title'),
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 28 * fs,
+                                              fontWeight: FontWeight.bold)),
+                                      if (s(item, 'hero').isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        Text(s(item, 'hero'),
+                                            style: TextStyle(
+                                                color: Colors.white70, fontSize: 16 * fs)),
+                                      ],
+                                      const SizedBox(height: 14),
+                                      Text(bodyOf(item),
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: bodySize * fs,
+                                              height: 1.7)),
+                                      if (s(item, 'cd').isNotEmpty) ...[
+                                        const SizedBox(height: 10),
+                                        Text('التكرار: ${s(item, 'cd')}',
+                                            style: TextStyle(
+                                                color: Colors.amberAccent, fontSize: 15 * fs)),
+                                      ],
+                                      if (s(item, 'fadl').isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Text(s(item, 'fadl'),
+                                            style: TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 14 * fs,
+                                                height: 1.5)),
+                                      ],
+                                      if (s(item, 'source').isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        Text(s(item, 'source'),
+                                            style: TextStyle(
+                                                color: Colors.white54, fontSize: 12 * fs)),
+                                      ],
+                                      if (s(item, 'trend_line').isNotEmpty && !isAzkar) ...[
+                                        const SizedBox(height: 16),
+                                        Text(s(item, 'trend_line'),
+                                            style: TextStyle(
+                                                color: Colors.amberAccent,
+                                                fontSize: 17 * fs,
+                                                fontStyle: FontStyle.italic)),
+                                      ],
+                                      const SizedBox(height: 12),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (isAzkar || isDhikr)
+                              Tasbih(key: ValueKey('t${idOf(item)}'), target: target),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  _s('title'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                if (_s('hero').isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _s('hero'),
-                                    style: const TextStyle(
-                                        color: Colors.white70, fontSize: 16),
-                                  ),
-                                ],
-                                const SizedBox(height: 14),
-                                Text(
-                                  body,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: bodySize,
-                                    height: 1.7,
-                                  ),
-                                ),
-                                if (_s('cd').isNotEmpty) ...[
-                                  const SizedBox(height: 10),
-                                  Text('التكرار: ${_s('cd')}',
-                                      style: const TextStyle(
-                                          color: Colors.amberAccent, fontSize: 15)),
-                                ],
-                                if (_s('fadl').isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Text(_s('fadl'),
-                                      style: const TextStyle(
-                                          color: Colors.white70, fontSize: 14, height: 1.5)),
-                                ],
-                                if (_s('source').isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text(_s('source'),
-                                      style: const TextStyle(
-                                          color: Colors.white54, fontSize: 12)),
-                                ],
-                                if (_s('trend_line').isNotEmpty && !isAzkar) ...[
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    _s('trend_line'),
-                                    style: const TextStyle(
-                                      color: Colors.amberAccent,
-                                      fontSize: 17,
-                                      fontStyle: FontStyle.italic,
+                                const Text('قصة ريلز',
+                                    style: TextStyle(
+                                        color: Colors.white60, fontWeight: FontWeight.bold)),
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.keyboard_arrow_up),
+                                      onPressed: onPrev,
                                     ),
-                                  ),
-                                ],
+                                    Text('${index + 1} / $total',
+                                        style: const TextStyle(color: Colors.white60)),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.keyboard_arrow_down),
+                                      onPressed: onNext,
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ),
+                  ItemActions(item: item),
+                ],
+              );
+            }
+          }
+
+          class SettingsSheet extends StatefulWidget {
+            const SettingsSheet({super.key});
+
+            @override
+            State<SettingsSheet> createState() => _SettingsSheetState();
+          }
+
+          class _SettingsSheetState extends State<SettingsSheet> {
+            bool _loaded = false;
+            bool _mOn = true;
+            bool _eOn = true;
+            TimeOfDay _m = const TimeOfDay(hour: 5, minute: 30);
+            TimeOfDay _e = const TimeOfDay(hour: 17, minute: 30);
+
+            @override
+            void initState() {
+              super.initState();
+              _load();
+            }
+
+            Future<void> _load() async {
+              final p = await SharedPreferences.getInstance();
+              setState(() {
+                _mOn = p.getBool('m_on') ?? true;
+                _eOn = p.getBool('e_on') ?? true;
+                _m = TimeOfDay(hour: p.getInt('m_h') ?? 5, minute: p.getInt('m_m') ?? 30);
+                _e = TimeOfDay(hour: p.getInt('e_h') ?? 17, minute: p.getInt('e_m') ?? 30);
+                _loaded = true;
+              });
+            }
+
+            Future<void> _save() async {
+              final p = await SharedPreferences.getInstance();
+              await p.setBool('m_on', _mOn);
+              await p.setBool('e_on', _eOn);
+              await p.setInt('m_h', _m.hour);
+              await p.setInt('m_m', _m.minute);
+              await p.setInt('e_h', _e.hour);
+              await p.setInt('e_m', _e.minute);
+              try {
+                await Notifier.init();
+                await Notifier.requestPermission();
+                await Notifier.apply();
+              } catch (_) {}
+            }
+
+            Future<void> _pick(bool morning) async {
+              final t = await showTimePicker(
+                  context: context, initialTime: morning ? _m : _e);
+              if (t == null) return;
+              setState(() {
+                if (morning) {
+                  _m = t;
+                } else {
+                  _e = t;
+                }
+              });
+              await _save();
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              if (!_loaded) {
+                return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+              }
+              return SafeArea(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const ListTile(
+                        title: Text('الإعدادات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      ),
+                      SwitchListTile(
+                        title: const Text('تنبيه أذكار الصباح'),
+                        subtitle: Text(_m.format(context)),
+                        value: _mOn,
+                        onChanged: (v) async {
+                          setState(() => _mOn = v);
+                          await _save();
+                        },
+                        secondary: IconButton(
+                          icon: const Icon(Icons.access_time),
+                          onPressed: () => _pick(true),
+                        ),
+                      ),
+                      SwitchListTile(
+                        title: const Text('تنبيه أذكار المساء'),
+                        subtitle: Text(_e.format(context)),
+                        value: _eOn,
+                        onChanged: (v) async {
+                          setState(() => _eOn = v);
+                          await _save();
+                        },
+                        secondary: IconButton(
+                          icon: const Icon(Icons.access_time),
+                          onPressed: () => _pick(false),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.privacy_tip_outlined),
+                        title: const Text('سياسة الخصوصية'),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            content: const SingleChildScrollView(child: Text(kPrivacy)),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('حسناً'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+          }
+          QR_EOF_3
+            cat > "$PUB/lib/common.dart" <<'QR_EOF_4'
+          import 'dart:convert';
+          import 'package:flutter/material.dart';
+          import 'package:flutter/services.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+
+          const String kAzkar = 'أذكار الصباح والمساء';
+
+          const String kPrivacy = 'سياسة الخصوصية\n\n'
+              '• التطبيق يعمل بدون إنترنت، ولا يجمع ولا يرسل أي بيانات شخصية.\n'
+              '• لا توجد حسابات ولا إعلانات ولا أدوات تتبع.\n'
+              '• الإشعارات (أذكار الصباح والمساء) محلية على جهازك فقط ويمكنك إيقافها من الإعدادات.\n'
+              '• عند اختيار فيديو من المعرض تتم معالجته على جهازك فقط ولا يتم رفعه لأي مكان.\n'
+              '• الحفظ في المعرض والمشاركة يتمان فقط عند ضغطك على الزر، وأنت من تختار وجهة المشاركة.\n\n'
+              'مصدر أذكار الصباح والمساء: مشروع Morning-And-Evening-Adhkar-DB (ترخيص MIT). '
+              'يرجى مراجعة النصوص الدينية قبل الاعتماد عليها.';
+
+          const List<List<Color>> kPalettes = [
+            [Color(0xFF0F2027), Color(0xFF2C5364)],
+            [Color(0xFF42275A), Color(0xFF734B6D)],
+            [Color(0xFF134E5E), Color(0xFF3E8E6B)],
+            [Color(0xFF5D2A2A), Color(0xFFB5651D)],
+            [Color(0xFF1F1C2C), Color(0xFF6E6A8A)],
+            [Color(0xFF0B486B), Color(0xFF3B8686)],
+          ];
+
+          final ValueNotifier<double> fontScale = ValueNotifier<double>(1.0);
+
+          Future<void> loadFontScale() async {
+            try {
+              final p = await SharedPreferences.getInstance();
+              fontScale.value = p.getDouble('font_scale') ?? 1.0;
+            } catch (_) {}
+          }
+
+          Future<void> changeFontScale(double delta) async {
+            final v = (fontScale.value + delta).clamp(0.8, 1.8).toDouble();
+            fontScale.value = v;
+            try {
+              final p = await SharedPreferences.getInstance();
+              await p.setDouble('font_scale', v);
+            } catch (_) {}
+          }
+
+          Future<List<Map<String, dynamic>>> loadJson(String name) async {
+            final raw = await rootBundle.loadString('assets/data/$name');
+            return (jsonDecode(raw) as List)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList();
+          }
+
+          String s(Map<String, dynamic> it, String k) => (it[k] ?? '').toString();
+
+          int idOf(Map<String, dynamic> it) => it['id'] is int ? it['id'] as int : 0;
+
+          String bodyOf(Map<String, dynamic> it) {
+            final st = s(it, 'story');
+            return st.isNotEmpty ? st : s(it, 'text');
+          }
+
+          String shareText(Map<String, dynamic> it) {
+            final parts = <String>[
+              s(it, 'type') == 'kids' ? 'قصة نبي الله ${s(it, 'prophet')}' : s(it, 'title'),
+              bodyOf(it),
+              if (s(it, 'fadl').isNotEmpty) s(it, 'fadl'),
+              if (s(it, 'source').isNotEmpty) s(it, 'source'),
+              if (s(it, 'trend_line').isNotEmpty) s(it, 'trend_line'),
+              '— قصة ريلز',
+            ];
+            return parts.join('\n\n');
+          }
+
+          int countWords(String t) =>
+              t.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+
+          String shortenWords(String text, int maxWords) {
+            final sentences = text.split(RegExp(r'(?<=[.!؟?…])\s+'));
+            final out = <String>[];
+            var count = 0;
+            for (final se in sentences) {
+              final t = se.trim();
+              if (t.isEmpty) continue;
+              final n = countWords(t);
+              if (out.isNotEmpty && count + n > maxWords) break;
+              out.add(t);
+              count += n;
+              if (count >= maxWords) break;
+            }
+            var r = out.join(' ');
+            final words = r.split(RegExp(r'\s+'));
+            if (words.length > maxWords + 15) {
+              r = '${words.take(maxWords).join(' ')}…';
+            }
+            return r;
+          }
+
+          class ReelScript {
+            final String text;
+            final int seconds;
+            ReelScript(this.text, this.seconds);
+          }
+
+          ReelScript reelScript(Map<String, dynamic> it) {
+            final type = s(it, 'type');
+            String hook;
+            String body;
+            String outro;
+            if (type == 'kids') {
+              final p = s(it, 'prophet');
+              hook = 'تعرف قصة نبي الله $p؟ اسمعها في ٣٠ ثانية.';
+              body = shortenWords(s(it, 'story'), 62);
+              outro = 'الدرس: ${s(it, 'lesson')}';
+            } else if (type == 'story') {
+              final t = s(it, 'title');
+              hook = 'اسمع القصة دي للآخر.. «$t»';
+              body = shortenWords(s(it, 'story'), 62);
+              outro = s(it, 'trend_line');
+            } else {
+              hook = s(it, 'title');
+              body = shortenWords(bodyOf(it), 55);
+              outro = s(it, 'fadl');
+            }
+            final text = [hook, body, outro, 'تابعنا لمزيد من القصص كل يوم.']
+                .where((e) => e.trim().isNotEmpty)
+                .join('\n\n');
+            final seconds = (countWords(text) / 2.3).round();
+            return ReelScript(text, seconds);
+          }
+
+          void paintScene(Canvas c, Size sz, String emoji) {
+            final w = sz.width;
+            final h = sz.height;
+            final sky = Paint()
+              ..shader = const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF6EC6FF), Color(0xFFFFF3C4)],
+              ).createShader(Rect.fromLTWH(0, 0, w, h));
+            c.drawRect(Rect.fromLTWH(0, 0, w, h), sky);
+            c.drawCircle(Offset(w * 0.82, h * 0.22), h * 0.12,
+                Paint()..color = const Color(0xFFFFC93C));
+            final cl = Paint()..color = const Color(0xE6FFFFFF);
+            void cloud(double x, double y, double r) {
+              c.drawCircle(Offset(x, y), r, cl);
+              c.drawCircle(Offset(x + r * 0.9, y + r * 0.1), r * 0.8, cl);
+              c.drawCircle(Offset(x - r * 0.9, y + r * 0.15), r * 0.7, cl);
+            }
+
+            cloud(w * 0.2, h * 0.2, h * 0.07);
+            cloud(w * 0.55, h * 0.12, h * 0.05);
+            final h2 = Path()
+              ..moveTo(0, h * 0.72)
+              ..quadraticBezierTo(w * 0.25, h * 0.5, w * 0.55, h * 0.78)
+              ..quadraticBezierTo(w * 0.8, h * 0.62, w, h * 0.7)
+              ..lineTo(w, h)
+              ..lineTo(0, h)
+              ..close();
+            c.drawPath(h2, Paint()..color = const Color(0xFF81C784));
+            final h1 = Path()
+              ..moveTo(0, h * 0.85)
+              ..quadraticBezierTo(w * 0.3, h * 0.65, w * 0.6, h * 0.88)
+              ..quadraticBezierTo(w * 0.8, h * 0.96, w, h * 0.8)
+              ..lineTo(w, h)
+              ..lineTo(0, h)
+              ..close();
+            c.drawPath(h1, Paint()..color = const Color(0xFF4CAF50));
+            final tp = TextPainter(
+              text: TextSpan(text: emoji, style: TextStyle(fontSize: h * 0.34)),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            tp.paint(c, Offset((w - tp.width) / 2, h * 0.3));
+          }
+
+          class ScenePainter extends CustomPainter {
+            final String emoji;
+            ScenePainter(this.emoji);
+
+            @override
+            void paint(Canvas canvas, Size size) => paintScene(canvas, size, emoji);
+
+            @override
+            bool shouldRepaint(covariant ScenePainter old) => old.emoji != emoji;
+          }
+          QR_EOF_4
+            cat > "$PUB/lib/export.dart" <<'QR_EOF_5'
+          import 'dart:io';
+          import 'dart:ui' as ui;
+          import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+          import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+          import 'package:flutter/material.dart';
+          import 'package:flutter/services.dart';
+          import 'package:gal/gal.dart';
+          import 'package:image_picker/image_picker.dart';
+          import 'package:path_provider/path_provider.dart';
+          import 'package:share_plus/share_plus.dart';
+          import 'common.dart';
+
+          class Exporter {
+            // ---------- رسم الصورة 1080x1920 ----------
+            static TextPainter _tp(String text, double size,
+                {Color color = Colors.white,
+                FontWeight weight = FontWeight.normal,
+                double height = 1.5,
+                FontStyle style = FontStyle.normal,
+                required double maxW}) {
+              return TextPainter(
+                text: TextSpan(
+                  text: text,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: size,
+                    fontWeight: weight,
+                    height: height,
+                    fontStyle: style,
+                  ),
+                ),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.right,
+              )..layout(minWidth: maxW, maxWidth: maxW);
+            }
+
+            static List<TextPainter> _build(Map<String, dynamic> it, double k, double maxW) {
+              final type = s(it, 'type');
+              final isKids = type == 'kids';
+              final isAzkar = s(it, 'category') == kAzkar;
+              final out = <TextPainter>[];
+              final cat = isKids
+                  ? 'قصص الأنبياء للأطفال'
+                  : (type == 'story' ? 'قصة بطولية' : s(it, 'category'));
+              out.add(_tp(cat, 30 * k, color: Colors.white70, maxW: maxW));
+              final title = isKids ? 'قصة نبي الله ${s(it, 'prophet')}' : s(it, 'title');
+              out.add(_tp(title, 64 * k, weight: FontWeight.bold, maxW: maxW));
+              if (s(it, 'hero').isNotEmpty) {
+                out.add(_tp(s(it, 'hero'), 36 * k, color: Colors.white70, maxW: maxW));
+              }
+              out.add(_tp(bodyOf(it), 44 * k, height: 1.6, maxW: maxW));
+              if (s(it, 'cd').isNotEmpty) {
+                out.add(_tp('التكرار: ${s(it, 'cd')}', 34 * k,
+                    color: Colors.amberAccent, maxW: maxW));
+              }
+              if (s(it, 'fadl').isNotEmpty) {
+                out.add(_tp(s(it, 'fadl'), 32 * k, color: Colors.white70, maxW: maxW));
+              }
+              if (s(it, 'source').isNotEmpty) {
+                out.add(_tp(s(it, 'source'), 28 * k, color: Colors.white60, maxW: maxW));
+              }
+              if (isKids) {
+                out.add(_tp('الدرس: ${s(it, 'lesson')}', 40 * k,
+                    color: Colors.amberAccent, weight: FontWeight.bold, maxW: maxW));
+              } else if (s(it, 'trend_line').isNotEmpty && !isAzkar) {
+                out.add(_tp(s(it, 'trend_line'), 40 * k,
+                    color: Colors.amberAccent, style: FontStyle.italic, maxW: maxW));
+              }
+              return out;
+            }
+
+            static double _total(List<TextPainter> ps, double k) {
+              var t = 0.0;
+              for (final p in ps) {
+                t += p.height;
+              }
+              return t + (ps.length - 1) * 26 * k;
+            }
+
+            static Future<File> renderPng(Map<String, dynamic> it,
+                {required bool overlay}) async {
+              const double w = 1080;
+              const double h = 1920;
+              final rec = ui.PictureRecorder();
+              final c = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
+              final pal = kPalettes[idOf(it) % kPalettes.length];
+              final isKids = s(it, 'type') == 'kids';
+              double top = 200;
+              double bottom = 1700;
+              if (!overlay) {
+                c.drawRect(
+                  const Rect.fromLTWH(0, 0, w, h),
+                  Paint()
+                    ..shader = ui.Gradient.linear(
+                        const Offset(w, 0), const Offset(0, h), pal),
+                );
+                if (isKids) {
+                  paintScene(c, const Size(w, 860), s(it, 'emoji'));
+                  top = 910;
+                }
+              } else {
+                top = 330;
+                bottom = 1590;
+              }
+              const double maxW = 900;
+              const double left = (w - maxW) / 2;
+              final availH = bottom - top;
+              var k = 1.0;
+              var ps = _build(it, k, maxW);
+              var total = _total(ps, k);
+              while (total > availH && k > 0.3) {
+                k -= 0.05;
+                ps = _build(it, k, maxW);
+                total = _total(ps, k);
+              }
+              final y0 = top + (availH - total) / 2;
+              if (overlay) {
+                c.drawRRect(
+                  RRect.fromRectAndRadius(
+                    Rect.fromLTRB(left - 40, y0 - 40, left + maxW + 40, y0 + total + 40),
+                    const Radius.circular(40),
+                  ),
+                  Paint()..color = Colors.black.withAlpha(140),
+                );
+              }
+              var y = y0;
+              for (final p in ps) {
+                p.paint(c, Offset(left, y));
+                y += p.height + 26 * k;
+              }
+              // علامة مائية صغيرة: اسم التطبيق
+              final wm = TextPainter(
+                text: const TextSpan(
+                  text: 'قصة ريلز',
+                  style: TextStyle(
+                      color: Colors.white, fontSize: 38, fontWeight: FontWeight.bold),
+                ),
+                textDirection: TextDirection.rtl,
+              )..layout();
+              final pillW = wm.width + 80;
+              final pillH = wm.height + 24;
+              final px = (w - pillW) / 2;
+              const double py = 1780;
+              c.drawRRect(
+                RRect.fromRectAndRadius(Rect.fromLTWH(px, py, pillW, pillH),
+                    Radius.circular(pillH / 2)),
+                Paint()..color = Colors.black.withAlpha(120),
+              );
+              wm.paint(c, Offset(px + 40, py + 12));
+
+              final pic = rec.endRecording();
+              final img = await pic.toImage(w.toInt(), h.toInt());
+              final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+              final dir = await getTemporaryDirectory();
+              final suffix = overlay ? '_ov' : '';
+              final f = File(
+                  '${dir.path}/qessa_${idOf(it)}_${DateTime.now().millisecondsSinceEpoch}$suffix.png');
+              await f.writeAsBytes(bd!.buffer.asUint8List());
+              return f;
+            }
+
+            // ---------- فيديو ----------
+            static Future<File?> _run(List<String> cmds, String out) async {
+              for (final cmd in cmds) {
+                final o = File(out);
+                if (o.existsSync()) o.deleteSync();
+                final session = await FFmpegKit.execute(cmd);
+                final rc = await session.getReturnCode();
+                if (ReturnCode.isSuccess(rc) && File(out).existsSync()) return File(out);
+              }
+              return null;
+            }
+
+            static Future<File?> staticVideo(File png) async {
+              final dir = await getTemporaryDirectory();
+              final out = '${dir.path}/qessa_${DateTime.now().millisecondsSinceEpoch}.mp4';
+              final p = png.path;
+              return _run([
+                '-y -loop 1 -framerate 25 -i "$p" -t 12 -vf format=yuv420p -c:v libx264 -preset ultrafast -crf 23 "$out"',
+                '-y -loop 1 -framerate 25 -i "$p" -t 12 -vf format=yuv420p -c:v mpeg4 -q:v 3 "$out"',
+              ], out);
+            }
+
+            static Future<File?> overlayVideo(String video, File png) async {
+              final dir = await getTemporaryDirectory();
+              final out = '${dir.path}/qessa_${DateTime.now().millisecondsSinceEpoch}.mp4';
+              final p = png.path;
+              const fc =
+                  '[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1[bg];[bg][1:v]overlay=0:0[v]';
+              return _run([
+                '-y -i "$video" -i "$p" -filter_complex "$fc" -map "[v]" -map 0:a? -c:v libx264 -preset ultrafast -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -t 60 -movflags +faststart "$out"',
+                '-y -i "$video" -i "$p" -filter_complex "$fc" -map "[v]" -map 0:a? -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -c:a aac -b:a 128k -t 60 "$out"',
+              ], out);
+            }
+
+            // ---------- واجهات ----------
+            static void _toast(BuildContext ctx, String msg) {
+              if (!ctx.mounted) return;
+              ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(msg)));
+            }
+
+            static Future<T?> _busy<T>(
+                BuildContext ctx, String msg, Future<T> Function() job) async {
+              showDialog<void>(
+                context: ctx,
+                barrierDismissible: false,
+                builder: (_) => PopScope(
+                  canPop: false,
+                  child: AlertDialog(
+                    content: Row(
                       children: [
-                        const Text('قصة ريلز',
-                            style: TextStyle(
-                                color: Colors.white60, fontWeight: FontWeight.bold)),
-                        Text('${widget.index + 1} / ${widget.total}',
-                            style: const TextStyle(color: Colors.white60)),
+                        const CircularProgressIndicator(),
+                        const SizedBox(width: 16),
+                        Expanded(child: Text(msg)),
                       ],
                     ),
+                  ),
+                ),
+              );
+              try {
+                return await job();
+              } finally {
+                if (ctx.mounted) Navigator.of(ctx, rootNavigator: true).pop();
+              }
+            }
+
+            static Future<void> deliver(BuildContext ctx, File f, {required bool video}) async {
+              if (!ctx.mounted) return;
+              await showModalBottomSheet<void>(
+                context: ctx,
+                builder: (b) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.share),
+                        title: Text(video
+                            ? 'مشاركة الفيديو (شورتس / تيك توك / ريلز)'
+                            : 'مشاركة الصورة'),
+                        onTap: () async {
+                          Navigator.pop(b);
+                          await Share.shareXFiles([XFile(f.path)], text: 'قصة ريلز');
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.download),
+                        title: const Text('حفظ في المعرض'),
+                        onTap: () async {
+                          Navigator.pop(b);
+                          try {
+                            if (video) {
+                              await Gal.putVideo(f.path);
+                            } else {
+                              await Gal.putImage(f.path);
+                            }
+                            _toast(ctx, 'تم الحفظ في المعرض');
+                          } catch (e) {
+                            _toast(ctx, 'تعذر الحفظ: $e');
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            static Future<void> image(BuildContext ctx, Map<String, dynamic> it) async {
+              try {
+                final f = await _busy<File>(
+                    ctx, 'جاري تجهيز الصورة...', () => renderPng(it, overlay: false));
+                if (f != null) await deliver(ctx, f, video: false);
+              } catch (e) {
+                _toast(ctx, 'تعذر تجهيز الصورة: $e');
+              }
+            }
+
+            static Future<void> video(BuildContext ctx, Map<String, dynamic> it) async {
+              final mode = await showModalBottomSheet<String>(
+                context: ctx,
+                builder: (b) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.movie_creation_outlined),
+                        title: const Text('فيديو من الكارت (خلفية ملونة)'),
+                        onTap: () => Navigator.pop(b, 'card'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.video_library_outlined),
+                        title: const Text('كتابة النص فوق فيديو من المعرض'),
+                        onTap: () => Navigator.pop(b, 'pick'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              if (mode == null || !ctx.mounted) return;
+              try {
+                String? picked;
+                if (mode == 'pick') {
+                  final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+                  if (x == null) return;
+                  picked = x.path;
+                }
+                if (!ctx.mounted) return;
+                final f = await _busy<File?>(ctx, 'جاري إنشاء الفيديو... قد يستغرق دقيقة', () async {
+                  final png = await renderPng(it, overlay: picked != null);
+                  if (picked != null) return overlayVideo(picked, png);
+                  return staticVideo(png);
+                });
+                if (f == null) {
+                  _toast(ctx, 'تعذر إنشاء الفيديو');
+                  return;
+                }
+                await deliver(ctx, f, video: true);
+              } catch (e) {
+                _toast(ctx, 'تعذر إنشاء الفيديو: $e');
+              }
+            }
+
+            static Future<void> script(BuildContext ctx, Map<String, dynamic> it) async {
+              final r = reelScript(it);
+              await showDialog<void>(
+                context: ctx,
+                builder: (d) => AlertDialog(
+                  title: Text('نص ريلز (حوالي ${r.seconds} ثانية)'),
+                  content: SingleChildScrollView(
+                    child: SelectableText(r.text, style: const TextStyle(fontSize: 17, height: 1.7)),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: r.text));
+                        if (d.mounted) Navigator.pop(d);
+                        _toast(ctx, 'تم نسخ النص');
+                      },
+                      child: const Text('نسخ'),
+                    ),
+                    TextButton(
+                      onPressed: () => Share.share(r.text),
+                      child: const Text('مشاركة'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(d),
+                      child: const Text('إغلاق'),
+                    ),
                   ],
+                ),
+              );
+            }
+          }
+
+          class ItemActions extends StatelessWidget {
+            final Map<String, dynamic> item;
+            const ItemActions({super.key, required this.item});
+
+            Widget _a(IconData icon, String label, VoidCallback onTap) {
+              return Expanded(
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon),
+                        const SizedBox(height: 2),
+                        Text(label, style: const TextStyle(fontSize: 11)),
+                      ],
+                    ),
+                  ),
                 ),
               );
             }
 
             @override
             Widget build(BuildContext context) {
+              return Container(
+                color: const Color(0xFF111111),
+                child: Row(
+                  children: [
+                    _a(Icons.image_outlined, 'صورة', () => Exporter.image(context, item)),
+                    _a(Icons.videocam_outlined, 'فيديو', () => Exporter.video(context, item)),
+                    _a(Icons.description_outlined, 'نص ريلز ٣٠ث',
+                        () => Exporter.script(context, item)),
+                    _a(Icons.share, 'مشاركة نص', () => Share.share(shareText(item))),
+                    _a(Icons.copy, 'نسخ', () async {
+                      await Clipboard.setData(ClipboardData(text: shareText(item)));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(const SnackBar(content: Text('تم النسخ')));
+                      }
+                    }),
+                  ],
+                ),
+              );
+            }
+          }
+          QR_EOF_5
+            cat > "$PUB/lib/kids.dart" <<'QR_EOF_6'
+          import 'package:flutter/material.dart';
+          import 'common.dart';
+          import 'export.dart';
+
+          class KidsTab extends StatelessWidget {
+            final List<Map<String, dynamic>> items;
+            const KidsTab({super.key, required this.items});
+
+            @override
+            Widget build(BuildContext context) {
               return Column(
                 children: [
-                  Expanded(child: RepaintBoundary(key: _boundaryKey, child: _card())),
-                  Container(
-                    color: const Color(0xFF111111),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        TextButton.icon(
-                          onPressed: _busy ? null : _shareImage,
-                          icon: const Icon(Icons.image_outlined),
-                          label: const Text('مشاركة كصورة'),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => Share.share(_plainText),
-                          icon: const Icon(Icons.share),
-                          label: const Text('مشاركة نص'),
-                        ),
-                        IconButton(
-                          tooltip: 'نسخ',
-                          icon: const Icon(Icons.copy),
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(text: _plainText));
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('تم النسخ')));
-                          },
-                        ),
-                      ],
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text('قصص الأنبياء للأطفال',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  Expanded(
+                    child: GridView.builder(
+                      padding: const EdgeInsets.all(12),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 0.85,
+                      ),
+                      itemCount: items.length,
+                      itemBuilder: (context, i) {
+                        final it = items[i];
+                        final pal = kPalettes[idOf(it) % kPalettes.length];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(builder: (_) => KidsDetail(item: it)),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: CustomPaint(
+                                    painter: ScenePainter(s(it, 'emoji')),
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                                Container(
+                                  width: double.infinity,
+                                  color: pal[1],
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    children: [
+                                      Text(s(it, 'prophet'),
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold, fontSize: 15)),
+                                      Text(s(it, 'title'),
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              fontSize: 12, color: Colors.white70)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
               );
             }
           }
-          DART_EOF
+
+          class KidsDetail extends StatelessWidget {
+            final Map<String, dynamic> item;
+            const KidsDetail({super.key, required this.item});
+
+            @override
+            Widget build(BuildContext context) {
+              return Scaffold(
+                appBar: AppBar(
+                  title: Text(s(item, 'prophet')),
+                  actions: [
+                    IconButton(
+                      tooltip: 'تصغير الخط',
+                      icon: const Icon(Icons.text_decrease),
+                      onPressed: () => changeFontScale(-0.1),
+                    ),
+                    IconButton(
+                      tooltip: 'تكبير الخط',
+                      icon: const Icon(Icons.text_increase),
+                      onPressed: () => changeFontScale(0.1),
+                    ),
+                  ],
+                ),
+                body: ValueListenableBuilder<double>(
+                  valueListenable: fontScale,
+                  builder: (context, fs, _) => ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: SizedBox(
+                          height: 230,
+                          child: CustomPaint(
+                            painter: ScenePainter(s(item, 'emoji')),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(s(item, 'title'),
+                          style: TextStyle(fontSize: 26 * fs, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 10),
+                      Text(s(item, 'story'), style: TextStyle(fontSize: 20 * fs, height: 1.8)),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0x33FFC93C),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text('الدرس: ${s(item, 'lesson')}',
+                            style: TextStyle(
+                                fontSize: 18 * fs,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.amberAccent)),
+                      ),
+                    ],
+                  ),
+                ),
+                bottomNavigationBar: SafeArea(child: ItemActions(item: item)),
+              );
+            }
+          }
+          QR_EOF_6
+            cat > "$PUB/lib/notifier.dart" <<'QR_EOF_7'
+          import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+          import 'package:flutter_timezone/flutter_timezone.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          import 'package:timezone/data/latest_all.dart' as tzdata;
+          import 'package:timezone/timezone.dart' as tz;
+
+          class Notifier {
+            static final FlutterLocalNotificationsPlugin _plugin =
+                FlutterLocalNotificationsPlugin();
+            static bool _ready = false;
+
+            static Future<void> init() async {
+              if (_ready) return;
+              tzdata.initializeTimeZones();
+              try {
+                final name = await FlutterTimezone.getLocalTimezone();
+                tz.setLocalLocation(tz.getLocation(name));
+              } catch (_) {}
+              const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+              await _plugin.initialize(const InitializationSettings(android: android));
+              _ready = true;
+            }
+
+            static Future<bool> requestPermission() async {
+              final a = _plugin.resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin>();
+              final ok = await a?.requestNotificationsPermission();
+              return ok ?? true;
+            }
+
+            static tz.TZDateTime _next(int h, int m) {
+              final now = tz.TZDateTime.now(tz.local);
+              var t = tz.TZDateTime(tz.local, now.year, now.month, now.day, h, m);
+              if (!t.isAfter(now)) t = t.add(const Duration(days: 1));
+              return t;
+            }
+
+            static Future<void> _schedule(
+                int id, String title, String body, int h, int m) async {
+              await _plugin.zonedSchedule(
+                id,
+                title,
+                body,
+                _next(h, m),
+                const NotificationDetails(
+                  android: AndroidNotificationDetails(
+                    'azkar_channel',
+                    'تنبيهات الأذكار',
+                    channelDescription: 'تنبيه أذكار الصباح والمساء',
+                    importance: Importance.high,
+                    priority: Priority.high,
+                  ),
+                ),
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                uiLocalNotificationDateInterpretation:
+                    UILocalNotificationDateInterpretation.absoluteTime,
+                matchDateTimeComponents: DateTimeComponents.time,
+              );
+            }
+
+            static Future<void> apply() async {
+              await init();
+              final p = await SharedPreferences.getInstance();
+              await _plugin.cancel(1);
+              await _plugin.cancel(2);
+              if (p.getBool('m_on') ?? true) {
+                await _schedule(1, 'أذكار الصباح', 'حان وقت أذكار الصباح، ابدأ يومك بذكر الله',
+                    p.getInt('m_h') ?? 5, p.getInt('m_m') ?? 30);
+              }
+              if (p.getBool('e_on') ?? true) {
+                await _schedule(2, 'أذكار المساء', 'حان وقت أذكار المساء، اختم يومك بذكر الله',
+                    p.getInt('e_h') ?? 17, p.getInt('e_m') ?? 30);
+              }
+            }
+          }
+          QR_EOF_7
+            echo "GENERATED_APP=true" >> "$GITHUB_ENV"
           fi
           echo "APP_DIR=$PUB" >> "$GITHUB_ENV"
           echo "Project dir: $PUB"
@@ -443,11 +1565,12 @@ jobs:
             rm -rf test
           fi
 
-      - name: Patch Gradle (minSdk 26, targetSdk 35, release signing)
+      - name: Patch Gradle (minSdk 26, targetSdk 35, signing, desugaring)
         run: |
           set -euo pipefail
           cd "$APP_DIR"
           cat > /tmp/patch_gradle.py <<'PATCH_EOF'
+          import os
           import re
           from pathlib import Path
 
@@ -520,10 +1643,60 @@ jobs:
           else:
               raise SystemExit("android/app/build.gradle(.kts) not found")
 
+          if os.environ.get("GENERATED_APP") == "true" and "coreLibraryDesugaring" not in s:
+              if p.suffix == ".kts":
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', s, count=1)
+                  s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+
           p.write_text(s)
           print("Patched", p)
           PATCH_EOF
           python3 /tmp/patch_gradle.py
+
+      - name: Patch AndroidManifest (notifications, permissions, app name)
+        if: env.GENERATED_APP == 'true'
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          cat > /tmp/patch_manifest.py <<'PATCHM_EOF'
+          import re
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>',
+              '<uses-permission android:name="android.permission.VIBRATE"/>',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>',
+          ]
+          add = "".join("\n    " + x for x in perms if x.split('"')[1] not in s)
+          if add:
+              s = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + add, s, count=1)
+
+          receivers = '''
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                      </intent-filter>
+                  </receiver>
+          '''
+          if "ScheduledNotificationReceiver" not in s:
+              s = s.replace("</application>", receivers + "    </application>", 1)
+
+          s = re.sub(r'android:label="[^"]*"', 'android:label="قصة ريلز"', s, count=1)
+          p.write_text(s, encoding="utf-8")
+          print("Manifest patched")
+          PATCHM_EOF
+          python3 /tmp/patch_manifest.py
 
       - name: Prepare signing key
         env:
